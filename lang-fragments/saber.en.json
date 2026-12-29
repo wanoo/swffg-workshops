@@ -1,4 +1,5 @@
 {
+ "WKSH.saber.noHilts": "No lightsaber hilt found: the “world.oggdudeweapons” compendium is missing or has none. Import the OggDude data with the Star Wars FFG system importer, then run the forge again.",
  "WKSH.saber.title": "⚔️ Craft / Recustom — Lightsaber",
  "WKSH.saber.intro": "Artisan: <b>{name}</b> — the <b>crystal</b> sets the profile (official dataset values). \"Possible\" mods = Step 2 upgrades, rolled separately.",
  "WKSH.saber.mode.recustom": "Recustomize an existing weapon",

@@ -1,4 +1,5 @@
 {
+ "WKSH.saber.noHilts": "Aucune poignée de sabre laser trouvée : le compendium « world.oggdudeweapons » est absent ou n'en contient pas. Importe les données OggDude avec l'importateur du système Star Wars FFG, puis relance la forge.",
  "WKSH.saber.title": "⚔️ Fabrication / Recustom — Sabre Laser",
  "WKSH.saber.intro": "Artisan : <b>{name}</b> — le <b>cristal</b> définit le profil (données officielles du dataset). Mods « possibles » = upgrades Étape 2, tests séparés.",
  "WKSH.saber.mode.recustom": "Recustomiser une arme existante",

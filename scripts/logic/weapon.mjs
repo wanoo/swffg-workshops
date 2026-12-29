@@ -15,7 +15,8 @@ export default async function run(scope = {}) {
   // ---- hilts (chassis): lightsaber weapons from the compendium, INCLUDING bare Dmg-0 hulls ----
   const wpnPack = game.packs.get("world.oggdudeweapons");
   const hilts = [];
-  for (const e of wpnPack.index.contents) {
+  // no OggDude import in this world → no pack: treat it as "no hilts" (issue #1)
+  for (const e of wpnPack?.index.contents ?? []) {
     const d = await wpnPack.getDocument(e._id);
     if (d.type !== "weapon" || d.system.skill?.value !== "Lightsaber") continue;
     hilts.push({ name: d.name, dmg: Number(d.system.damage?.value) || 0, crit: Number(d.system.crit?.value) || 0,
@@ -25,6 +26,8 @@ export default async function run(scope = {}) {
   hilts.sort((a, b) => b.hp - a.hp || a.name.localeCompare(b.name));
 
   const owned = actor.items.filter(i => i.type === "weapon" && i.system?.skill?.value === "Lightsaber");
+  // nothing to forge from and nothing to recustom: say why instead of opening an empty dialog
+  if (!hilts.length && !owned.length) { ui.notifications.warn(t("saber.noHilts"), { permanent: true }); return; }
 
   // ---- dynamic crystals & accessories (dataset, lightsaber-filtered) ----
   const saberTarget = { system: { skill: { value: "Lightsaber" } } };
@@ -47,7 +50,7 @@ export default async function run(scope = {}) {
   const usedOf = a => a.hp;
 
   const priceSuf = p => p ? t("saber.opt.priceSuffix", { price: p }) : "";
-  const modeOpts = (owned.length ? `<option value="recustom">${t("saber.mode.recustom")}</option>` : "") + `<option value="new">${t("saber.mode.new")}</option>`;
+  const modeOpts = (owned.length ? `<option value="recustom">${t("saber.mode.recustom")}</option>` : "") + (hilts.length ? `<option value="new">${t("saber.mode.new")}</option>` : "");
   const hiltOpts = hilts.map((h, i) => `<option value="${i}">${t("saber.opt.hilt", { name: h.name, dmg: h.dmg, crit: h.crit, hp: h.hp, price: priceSuf(h.price) })}</option>`).join("");
   const ownedOpts = owned.map((w, i) => `<option value="${i}">${t("saber.opt.owned", { name: w.name, hp: w.system.hardpoints?.value ?? 0 })}</option>`).join("");
   const crysOpts = crystals.map((c, i) => { const p = crysProfile(c); return `<option value="${i}">${t("saber.opt.crystal", { name: nameOf(c.key), dmg: p.damage, crit: p.crit, price: priceSuf(c.price), rarity: c.rarity })}</option>`; }).join("");
