@@ -51,9 +51,9 @@ async function makeQual(compendiumName, rank, rankCurrent, itemType) {
 }
 
 // a numeric mod expressed as an itemmodifier carrying a Weapon/Armor Stat attribute
-function attrMod(name, mod, modtype, value, itemType, active) {
+function attrMod(name, mod, modtype, value, itemType, active, rank = 1) {
   return { name, type: "itemmodifier",
-    system: { active, rank: 1, rank_current: active ? 1 : 0, description: "", type: itemType,
+    system: { active, rank, rank_current: active ? rank : 0, description: "", type: itemType,
       attributes: { [uid()]: { isCheckbox: false, mod, modtype, value } }, itemmodifier: [], adjusteditemmodifer: [] } };
 }
 
@@ -65,8 +65,8 @@ function noteMod(label, rank, active, itemType) {
 
 // a mod that is neither a stat nor a quality (talent, skill rank, narrative effect): keep it
 // visible as a note instead of dropping it
-function otherLabel(m) {
-  const label = t(`mod.${m.descriptor}`, { n: m.count });
+function otherLabel(m, n) {
+  const label = t(`mod.${m.descriptor}`, { n });
   return label.startsWith("WKSH.") ? m.descriptor : label;
 }
 
@@ -109,7 +109,7 @@ export async function buildAttachmentObject(key, family) {
     } else if (m.misc) {
       weaponMods.push(noteMod(t(`attach.note.${a.key}.${noteI++}`), m.count, true, itemType));
     } else if (m.descriptor) {
-      weaponMods.push(noteMod(otherLabel(m), m.count, true, itemType));
+      weaponMods.push(noteMod(otherLabel(m, m.count), m.count, true, itemType));
     }
   }
   for (const m of a.addedMods) {
@@ -117,15 +117,15 @@ export async function buildAttachmentObject(key, family) {
     const q = data.qualities[m.descriptor];
     if (map) {
       const modtype = modtypeOf(m.descriptor); if (!modtype) continue;
-      const magnitude = map.fixed ?? m.count;
-      const value = map.kind === "set" ? magnitude : magnitude * (map.sign ?? 1);
-      attMods.push(attrMod(t(`mod.${m.descriptor}`, { n: Math.abs(value) }), map.mod, modtype, value, itemType, false));
+      // "4 Damage +1 mods" is ONE +1 mod with 4 ranks, activated one check at a time — not a +4 mod
+      const step = (map.fixed ?? 1) * (map.kind === "set" ? 1 : (map.sign ?? 1));
+      attMods.push(attrMod(t(`mod.${m.descriptor}`, { n: Math.abs(step) }), map.mod, modtype, step, itemType, false, m.count));
     } else if (q) {
       attMods.push(await makeQual(qName(q), m.count, 0, itemType));
     } else if (m.misc) {
       attMods.push(noteMod(t(`attach.note.${a.key}.${noteI++}`), m.count, false, itemType));
     } else if (m.descriptor) {
-      attMods.push(noteMod(otherLabel(m), m.count, false, itemType));
+      attMods.push(noteMod(otherLabel(m, 1), m.count, false, itemType)); // each rank is one step
     }
   }
 

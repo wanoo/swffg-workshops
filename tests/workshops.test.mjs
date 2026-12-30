@@ -224,3 +224,15 @@ test("dialogs are DialogV2: element content, icon classes, default button, width
   assert.equal(got, "EL");
   assert.equal(await cfg.buttons[1].callback(null, null, { element: "EL" }), undefined); // no callback: just closes
 });
+
+test("several ranks of an activatable stat mod are one +1 mod with N ranks, not a +N mod", async () => {
+  const [key, mod] = Object.entries(DATA.attachments).flatMap(([k, a]) => a.addedMods.map(m => [k, m]))
+    .find(([, m]) => m.descriptor === "DAMADD" && m.count > 1);
+  const fam = DATA.attachments[key].family;
+  const { attachments } = await applyAttachments({ type: fam }, [key], { family: fam });
+  const made = attachments[0].system.itemmodifier.find(m => Object.values(m.system.attributes).some(x => x.mod === "damage"));
+  assert.equal(made.system.rank, mod.count);
+  assert.equal(made.system.rank_current, 0);
+  assert.equal(Object.values(made.system.attributes)[0].value, 1);
+  assert.equal(made.name, format("WKSH.mod.DAMADD", { n: 1 }));
+});

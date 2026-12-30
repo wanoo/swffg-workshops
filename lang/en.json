@@ -1219,7 +1219,7 @@
   "install": {
    "title": "Crafting Workshops — Setup",
    "prompt": "Install the crafting macros (lightsaber, potions & talismans, tuning) into this world?",
-   "promptHint": "You can reinstall at any time from Configure Settings → Sabacc & Workshops.",
+   "promptHint": "You can reinstall at any time from Configure Settings → Crafting Workshops.",
    "yes": "Install",
    "later": "Later",
    "gmOnly": "Only the GM can install the content.",

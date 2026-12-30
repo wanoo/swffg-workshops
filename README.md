@@ -1,7 +1,7 @@
 # ⚒️ Crafting Workshops — Star Wars FFG
 
 Compendium-driven **crafting & modding** for the [Star Wars FFG](https://foundryvtt.com/packages/starwarsffg)
-system on Foundry VTT (v13+). Forge lightsabers, install & upgrade attachments on weapons and armor,
+system on Foundry VTT (v13 / v14). Forge lightsabers, install & upgrade attachments on weapons and armor,
 and brew potions & talismans — the profile is **computed natively by the system**, nothing is hardcoded.
 Fully bilingual **English / French** (content installs in your world's language).
 
@@ -85,7 +85,7 @@ whenever it hits an unexpected error — just click *Open a GitHub issue*. Or fi
 # 🇫🇷 Version française
 
 Atelier de **fabrication & modification** piloté par le compendium, pour le système
-[Star Wars FFG](https://foundryvtt.com/packages/starwarsffg) sur Foundry VTT (v13+). Forge des sabres laser,
+[Star Wars FFG](https://foundryvtt.com/packages/starwarsffg) sur Foundry VTT (v13 / v14). Forge des sabres laser,
 pose & améliore des accessoires sur armes et armures, fabrique potions & talismans — le profil est
 **calculé nativement par le système**, rien n'est codé en dur. Entièrement bilingue **français / anglais**.
 

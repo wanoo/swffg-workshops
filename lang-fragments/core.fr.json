@@ -4,7 +4,7 @@
  "WKSH.settings.install.hint": "Crée le dossier et les 3 macros d'artisanat dans ce monde (dans la langue du monde).",
  "WKSH.install.title": "Ateliers d'artisanat — Installation",
  "WKSH.install.prompt": "Installer les macros d'artisanat (sabre laser, potions & talismans, réglage) dans ce monde ?",
- "WKSH.install.promptHint": "Réinstallable à tout moment via Configuration des options → Sabacc & Workshops.",
+ "WKSH.install.promptHint": "Réinstallable à tout moment via Configuration des options → Crafting Workshops.",
  "WKSH.install.yes": "Installer",
  "WKSH.install.later": "Plus tard",
  "WKSH.install.gmOnly": "Seul le MJ peut installer le contenu.",
