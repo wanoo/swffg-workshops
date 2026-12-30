@@ -9,13 +9,14 @@ Descriptor→mod table below is OURS: the system importer has no such table (ver
 Run: python3 tools/build_attachments.py
 """
 from __future__ import annotations
-import json, re
+import json, os, re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 # ---- dataset locations (FR = source of truth for names, EN = official English) ----
+# OGGDUDE_DATASET = folder holding OggDude-FullFR/ and OggDudes-Custom-Dataset-SW-main/ (see README)
 ROOT = Path(__file__).resolve().parents[2]  # .../star-wars JDR
-DS = ROOT.parent / "oggdude_translate"
+DS = Path(os.environ.get("OGGDUDE_DATASET") or ROOT.parent / "oggdude_translate")
 FR = DS / "OggDude-FullFR" / "DataCustom"
 EN = DS / "OggDudes-Custom-Dataset-SW-main" / "DataCustom"
 MODULE = Path(__file__).resolve().parents[1]  # swffg-workshops
@@ -189,6 +190,41 @@ def main():
         if lfr or len_:
             frag_fr[f"WKSH.mod.{k}"] = lfr or len_
             frag_en[f"WKSH.mod.{k}"] = len_ or lfr
+
+    # every other descriptor a part uses (talent, skill, characteristic, narrative effect, quality
+    # removal): the module shows it as a note, so it needs a label too. Wording of the prefixes is OURS.
+    def names(fname):
+        return ({k: t(i, "Name") for k, i in index(FR / fname).items()},
+                {k: t(i, "Name") for k, i in index(EN / fname).items()})
+    talents, skills, charas = names("Talents.xml"), names("Skills.xml"), names("Characteristics.xml")
+    def other_label(k):
+        if k in desc_fr or k in desc_en:
+            lfr, len_ = mod_label(desc_fr, k), mod_label(desc_en, k)
+            return lfr or len_, len_ or lfr
+        for (nfr, nen), ffr, fen in ((talents, "Talent : {}", "Talent: {}"),
+                                     (skills, "Compétence {} +{{n}}", "{} skill +{{n}}"),
+                                     (charas, "{} +{{n}}", "{} +{{n}}")):
+            if k in nfr or k in nen:
+                return ffr.format(nfr.get(k) or nen[k]), fen.format(nen.get(k) or nfr[k])
+        for prefix, ffr, fen in (("REMQUAL", "Retire la qualité {}", "Removes the {} quality"),
+                                 ("SUBQUAL", "Qualité {} -{{n}}", "{} quality -{{n}}")):
+            q = qualities.get(k[len(prefix):]) if k.startswith(prefix) else None
+            if q:
+                return ffr.format(q["label"]["fr"]), fen.format(q["label"]["en"])
+        return None, None
+    unlabeled = []
+    for a in attachments.values():
+        for m in a["baseMods"] + a["addedMods"]:
+            k = m["descriptor"]
+            if not k or k in MODMAP or k in qualities or f"WKSH.mod.{k}" in frag_fr:
+                continue
+            lfr, len_ = other_label(k)
+            if lfr and len_:
+                frag_fr[f"WKSH.mod.{k}"], frag_en[f"WKSH.mod.{k}"] = lfr, len_
+            elif k not in unlabeled:
+                unlabeled.append(k)
+    if unlabeled:
+        print("⚠ descripteurs sans libellé (affichés par leur code) :", unlabeled)
 
     data = {
         "version": "1.0.0",

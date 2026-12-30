@@ -4,7 +4,7 @@
  *  (the only path swffg 2.0.3 sums into the profile — an attachment's own mods are never summed).
  *  Idempotent, backs up originals, fully revertible. */
 import { MOD, t } from "../util.mjs";
-import { loadAttachmentData } from "../lib/attach.mjs";
+import { loadAttachmentData, withoutNamed } from "../lib/attach.mjs";
 
 function targets() {
   const out = [];
@@ -15,12 +15,37 @@ function targets() {
   return out;
 }
 
-/** Restore an item from its enrich backup. */
-async function revertItem(it) {
+/** Mirrors the base item still lacks: one per active rank of each numeric mod of a known part. */
+function missingMirrors(baseMods, atts, nameToKey, type) {
+  const out = [];
+  for (const a of atts) {
+    if (!nameToKey.get(a.name)) continue;
+    for (const nm of a.system?.itemmodifier || []) {
+      const attrs = Object.values(nm.system?.attributes || {}).filter(x => /Weapon Stat|Armor Stat|Stat/i.test(x?.modtype || ""));
+      if (!attrs.length) continue;
+      const name = `${nm.name} (${a.name})`;
+      const already = (baseMods || []).filter(m => m.name === name).length; // idempotent
+      for (let r = already; r < (Number(nm.system?.rank_current) || 0); r++)
+        out.push({ name, type: "itemmodifier",
+          system: { active: true, rank: 1, rank_current: 1, description: "", type,
+            attributes: Object.fromEntries(attrs.map(x => [foundry.utils.randomID(), { ...x }])), itemmodifier: [], adjusteditemmodifer: [] } });
+    }
+  }
+  return out;
+}
+
+/** Undo an enrich. Only what the enrich added is removed (recomputed from the backup), so parts
+ *  installed and mods activated since then stay on the item. */
+async function revertItem(it, nameToKey) {
   const bk = it.getFlag(MOD, "enrichBackup");
   if (!bk) return false;
-  await it.update({ "system.itemmodifier": bk.itemmodifier, "system.itemattachment": bk.itemattachment,
-    "system.damage.value": bk.damage, "system.crit.value": bk.crit,
+  const bkAtts = bk.itemattachment || [];
+  const added = missingMirrors(bk.itemmodifier, bkAtts, nameToKey, it.type).map(m => m.name);
+  const filled = new Set(bkAtts.filter(a => !a.system?.description && nameToKey.get(a.name)).map(a => a.name));
+  const atts = foundry.utils.duplicate(it.system.itemattachment || []);
+  for (const a of atts)
+    if (filled.has(a.name) && a.system.description === t(`attach.desc.${nameToKey.get(a.name)}`)) a.system.description = "";
+  await it.update({ "system.itemmodifier": withoutNamed(it.system.itemmodifier, added), "system.itemattachment": atts,
     [`flags.${MOD}.-=enrichBackup`]: null, [`flags.${MOD}.-=enriched`]: null });
   return true;
 }
@@ -36,21 +61,10 @@ async function enrichItem(it, nameToKey, { dryRun }) {
   if (!known) return null;
 
   let descs = 0;
-  const mirrors = [];
+  const mirrors = missingMirrors(it.system.itemmodifier, atts, nameToKey, it.type);
   for (const a of atts) {
     const key = nameToKey.get(a.name); if (!key) continue;
     if (!a.system.description) { const d = t(`attach.desc.${key}`); if (d && !d.startsWith("WKSH.")) { a.system.description = d; descs++; } }
-    for (const nm of a.system.itemmodifier || []) {
-      const attrs = Object.values(nm.system?.attributes || {}).filter(x => /Weapon Stat|Armor Stat|Stat/i.test(x?.modtype || ""));
-      const rc = Number(nm.system?.rank_current) || 0;
-      const mirrorName = `${nm.name} (${a.name})`;
-      // already mirrored (idempotent) → skip
-      const already = (it.system.itemmodifier || []).filter(m => m.name === mirrorName).length;
-      for (let r = already; r < rc; r++)
-        if (attrs.length) { mirrors.push({ name: mirrorName, type: "itemmodifier",
-          system: { active: true, rank: 1, rank_current: 1, description: "", type: it.type,
-            attributes: Object.fromEntries(attrs.map(x => [foundry.utils.randomID(), { ...x }])), itemmodifier: [], adjusteditemmodifer: [] } }); }
-    }
   }
   if (!descs && !mirrors.length) return null;
   if (dryRun) return { name: (it.actor?.name || "?") + " · " + it.name, descs, mods: mirrors.length };
@@ -67,13 +81,13 @@ async function enrichItem(it, nameToKey, { dryRun }) {
 export async function enrichItems({ dryRun = false, revert = false } = {}) {
   if (!game.user.isGM) return ui.notifications.warn(t("install.gmOnly"));
   const items = targets();
+  const data = await loadAttachmentData();
+  const nameToKey = new Map(Object.keys(data.attachments).map(k => [t(`attach.name.${k}`), k]));
   if (revert) {
-    let n = 0; for (const it of items) if (await revertItem(it)) n++;
+    let n = 0; for (const it of items) if (await revertItem(it, nameToKey)) n++;
     ui.notifications.info(t("enrich.reverted", { n }));
     return;
   }
-  const data = await loadAttachmentData();
-  const nameToKey = new Map(Object.keys(data.attachments).map(k => [t(`attach.name.${k}`), k]));
   const rows = [];
   for (const it of items) { const r = await enrichItem(it, nameToKey, { dryRun }); if (r) rows.push(r); }
   if (dryRun) {

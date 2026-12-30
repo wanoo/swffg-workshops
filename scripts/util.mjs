@@ -26,11 +26,13 @@ export function reportError(err, context = "") {
   _lastError = sig; setTimeout(() => { if (_lastError === sig) _lastError = ""; }, 4000);
 
   const mod = game.modules.get(MOD);
+  // the stack holds full script URLs: drop the server address before it lands in a public issue
+  const stack = String(err?.stack || msg).replaceAll(globalThis.location?.origin ?? "\u0000", "");
   const diag = [
     `**Module:** ${MOD} ${mod?.version ?? "?"}`,
     `**Foundry:** ${game.version} · **System:** starwarsffg ${game.system?.version ?? "?"} · **Lang:** ${game.i18n.lang}`,
     `**Context:** ${context || "—"}`,
-    "", "**Error:**", "```", String(err?.stack || msg).slice(0, 1600), "```",
+    "", "**Error:**", "```", stack.slice(0, 1600), "```",
     "", "**What I was doing:** _(please describe the steps that triggered this)_",
   ].join("\n");
   const url = `https://github.com/${REPO}/issues/new?labels=bug`
@@ -57,12 +59,3 @@ export const myActor = () => game.user.character ?? canvas.tokens?.controlled?.[
 
 /** Find a macro created by this module (role flag). */
 export const findMacro = role => game.macros.find(m => m.flags?.[MOD]?.role === role) ?? null;
-
-/** Auto-height for Dialog v1 once images load ("this" is NOT bound in options.render). */
-export function autoHeight(html) {
-  const el = html[0]?.closest?.(".app");
-  const app = el ? ui.windows[el.dataset.appid] : null;
-  if (!app) return;
-  el.querySelectorAll("img").forEach(i => i.addEventListener("load", () => app.setPosition({ height: "auto" })));
-  app.setPosition({ height: "auto" });
-}

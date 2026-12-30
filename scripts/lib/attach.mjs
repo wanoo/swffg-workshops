@@ -63,6 +63,19 @@ function noteMod(label, rank, active, itemType) {
       rank: rank || 1, rank_current: active ? (rank || 1) : 0, itemmodifier: [], adjusteditemmodifer: [] } };
 }
 
+// a mod that is neither a stat nor a quality (talent, skill rank, narrative effect): keep it
+// visible as a note instead of dropping it
+function otherLabel(m) {
+  const label = t(`mod.${m.descriptor}`, { n: m.count });
+  return label.startsWith("WKSH.") ? m.descriptor : label;
+}
+
+/** Drop one entry per name in `names` (the modifiers this module added), keep everything else. */
+export function withoutNamed(mods, names) {
+  const left = [...names];
+  return (mods || []).filter(m => { const i = left.indexOf(m.name); if (i < 0) return true; left.splice(i, 1); return false; });
+}
+
 /**
  * Build one part: mods that go on the BASE item, a minimal attachment for the part, and set-stats.
  * @returns {Promise<{weaponMods:object[], attachment:object, setStats:Object<string,number>}>}
@@ -95,6 +108,8 @@ export async function buildAttachmentObject(key, family) {
       weaponMods.push(await makeQual(qName(q), m.count, m.count, itemType));
     } else if (m.misc) {
       weaponMods.push(noteMod(t(`attach.note.${a.key}.${noteI++}`), m.count, true, itemType));
+    } else if (m.descriptor) {
+      weaponMods.push(noteMod(otherLabel(m), m.count, true, itemType));
     }
   }
   for (const m of a.addedMods) {
@@ -109,6 +124,8 @@ export async function buildAttachmentObject(key, family) {
       attMods.push(await makeQual(qName(q), m.count, 0, itemType));
     } else if (m.misc) {
       attMods.push(noteMod(t(`attach.note.${a.key}.${noteI++}`), m.count, false, itemType));
+    } else if (m.descriptor) {
+      attMods.push(noteMod(otherLabel(m), m.count, false, itemType));
     }
   }
 
@@ -166,12 +183,12 @@ export async function listFor(target, family, opts = {}) {
   return out;
 }
 
-/** Preview the resulting profile (JS mirror of the additive native calc) for the UI. */
-export async function computePreview(baseStats, keys) {
-  const data = await loadAttachmentData();
+/** Preview the resulting profile for the UI (JS mirror of the additive native calc).
+ *  `parts` are dataset entries; fields follow the item's own names (damage, crit, soak…). */
+export function previewStats(data, baseStats, parts) {
   const out = { ...baseStats };
-  for (const key of keys) {
-    for (const m of data.attachments[key].baseMods) {
+  for (const a of parts) {
+    for (const m of a.baseMods) {
       const map = data.modMap[m.descriptor]; if (!map) continue;
       const field = statField(map.mod);
       if (map.kind === "set") out[field] = map.fixed ?? m.count;

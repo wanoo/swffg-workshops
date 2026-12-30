@@ -1,11 +1,11 @@
 /** Force-alchemy crafting assistant — potions & talismans: FFG roll, symbol spending helper, item creation (swffg). */
-import { t, sym, pips, RollFFG, myActor } from "../util.mjs";
+import { t, sym, pips, myActor } from "../util.mjs";
+import { skillPool, rollCraft } from "../lib/roll.mjs";
 
 export default async function run(scope = {}) {
   const actor = (scope.actor && game.actors.get(scope.actor)) || myActor();
   if (!actor) { ui.notifications.warn(t("common.assignCharacter")); return; }
   const actorName = actor.name;
-  const Roll = RollFFG();
   const loc = n => n.toLocaleString(game.i18n.lang);
   const DIFF = [0, 1, 2, 3, 4, 5].map(i => t(`potions.diff.${i}`));
 
@@ -58,14 +58,6 @@ export default async function run(scope = {}) {
     <div class="form-group"><label><b>${t("potions.lbl.skill")}</b></label><select id="skill" style="width:100%">${skillOpts}</select></div>
     <hr><div id="sum" style="background:#0001;border-radius:6px;padding:8px;line-height:1.6"></div></div>`;
 
-  const buildPool = (skillKey, difficulty) => {
-    let ability = 0, proficiency = 0;
-    const sk = actor?.system?.skills?.[skillKey];
-    if (sk) { const cv = actor.system.characteristics?.[sk.characteristic]?.value ?? 0; const rank = sk.rank ?? 0;
-      proficiency = Math.min(cv, rank); ability = Math.max(cv, rank) - proficiency; }
-    return new DicePoolFFG({ ability, proficiency, difficulty, force: 1 });
-  };
-
   new Dialog({
     title: t("potions.title"),
     content,
@@ -91,15 +83,9 @@ export default async function run(scope = {}) {
   async function craft(html) {
     const $ = s => html[0].querySelector(s);
     const r = RECIPES[+$("#rec").value], s = SKILLS[+$("#skill").value];
-    const pool = buildPool(s.key, r.d);
-    const roll = new Roll(pool.renderDiceExpression());
-    await roll.evaluate();
-    await roll.toMessage({ flavor: t("potions.roll.flavor", { type: r.t === "potion" ? t("potions.word.potion") : t("potions.word.talisman"), name: r.n, skill: s.label, diff: DIFF[r.d] }), speaker: ChatMessage.getSpeaker({ actor }) });
-    const f = roll.ffg;
-    const netSucc = (f.success + f.triumph) - (f.failure + f.despair);
-    const advAvail = Math.max(0, f.advantage - f.threat);
-    const thrExcess = Math.max(0, f.threat - f.advantage);
-    resolve(r, s, { succeeded: netSucc > 0, netSucc, advAvail, tri: f.triumph, des: f.despair, thrExcess });
+    const res = await rollCraft(skillPool(actor, r.d, { skill: s.key, force: 1 }), { actor,
+      flavor: t("potions.roll.flavor", { type: r.t === "potion" ? t("potions.word.potion") : t("potions.word.talisman"), name: r.n, skill: s.label, diff: DIFF[r.d] }) });
+    resolve(r, s, { succeeded: res.succeeded, netSucc: res.netSucc, advAvail: res.adv, tri: res.tri, des: res.des, thrExcess: res.thr });
   }
 
   function resolve(r, s, st) {

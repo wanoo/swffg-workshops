@@ -11,7 +11,7 @@ export default async function run(scope = {}) {
       && (game.user.isGM || a.testUserPermission(game.user, "OWNER")))
     .sort((a, b) => (b.hasPlayerOwner - a.hasPlayerOwner) || a.name.localeCompare(b.name));
   const options = actors.map(a =>
-    `<option value="${a.id}" ${a.id === me?.id ? "selected" : ""}>${a.name}${a.hasPlayerOwner ? "" : " — PNJ"}</option>`).join("");
+    `<option value="${a.id}" ${a.id === me?.id ? "selected" : ""}>${a.name}${a.hasPlayerOwner ? "" : ` — ${t("atelier.npc")}`}</option>`).join("");
   const selector = actors.length
     ? `<div class="form-group" style="margin:.2em 0 .6em"><label><b>${t("atelier.craftFor")}</b></label>
         <select id="who" style="width:100%">${options}</select></div>`
@@ -19,8 +19,6 @@ export default async function run(scope = {}) {
 
   const withActor = (slug, html) => {
     const id = html?.[0]?.querySelector("#who")?.value;
-    const actor = id ? game.actors.get(id) : null;
-    if (actor) actor._sheet; // touch
     return api.run(slug, { actor: id || undefined });
   };
 

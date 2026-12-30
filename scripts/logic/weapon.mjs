@@ -1,8 +1,8 @@
 /** Weapon crafting — lightsaber (hilt + crystal + accessories) via the native attachment engine.
  *  No hardcoded profile: parts inject Weapon Stat attributes, the system computes damage/crit. */
-import { t, sym, pips, myActor } from "../util.mjs";
+import { MOD, t, sym, pips, myActor } from "../util.mjs";
 import { skillPool, rollCraft } from "../lib/roll.mjs";
-import { loadAttachmentData, listFor, applyAttachments } from "../lib/attach.mjs";
+import { loadAttachmentData, listFor, applyAttachments, previewStats, withoutNamed } from "../lib/attach.mjs";
 
 export default async function run(scope = {}) {
   const actor = (scope.actor && game.actors.get(scope.actor)) || myActor();
@@ -16,9 +16,10 @@ export default async function run(scope = {}) {
   const wpnPack = game.packs.get("world.oggdudeweapons");
   const hilts = [];
   // no OggDude import in this world → no pack: treat it as "no hilts" (issue #1)
-  for (const e of wpnPack?.index.contents ?? []) {
-    const d = await wpnPack.getDocument(e._id);
-    if (d.type !== "weapon" || d.system.skill?.value !== "Lightsaber") continue;
+  // one indexed query, then only the lightsabers are loaded (the pack holds hundreds of weapons)
+  const idx = wpnPack ? await wpnPack.getIndex({ fields: ["system.skill.value"] }) : [];
+  const saberIds = idx.filter(e => e.type === "weapon" && e.system?.skill?.value === "Lightsaber").map(e => e._id);
+  for (const d of saberIds.length ? await wpnPack.getDocuments({ _id__in: saberIds }) : []) {
     hilts.push({ name: d.name, dmg: Number(d.system.damage?.value) || 0, crit: Number(d.system.crit?.value) || 0,
       hp: Number(d.system.hardpoints?.value) || 0, enc: Number(d.system.encumbrance?.value) || 1,
       price: Number(d.system.price?.value) || 0, rarity: Number(d.system.rarity?.value) || 0, obj: d.toObject() });
@@ -35,18 +36,7 @@ export default async function run(scope = {}) {
   const accessories = await listFor(saberTarget, "weapon", { crystal: false, lightsaber: true });
 
   // display profile for a crystal (from a 0 base — DAMSET/CRITSET set it)
-  const crysProfile = a => computePreviewSync({ damage: 0, crit: 0 }, a);
-  function computePreviewSync(base, a) {
-    const out = { ...base };
-    for (const m of a.baseMods) {
-      const map = data.modMap[m.descriptor]; if (!map) continue;
-      const f = { damage: "damage", critical: "crit" }[map.mod] || map.mod;
-      if (map.kind === "set") out[f] = map.fixed ?? m.count;
-      else out[f] = (out[f] || 0) + (map.fixed ?? m.count) * (map.sign ?? 1);
-    }
-    out.crit = Math.max(1, out.crit || 0);
-    return out;
-  }
+  const crysProfile = a => previewStats(data, { damage: 0, crit: 0 }, [a]);
   const usedOf = a => a.hp;
 
   const priceSuf = p => p ? t("saber.opt.priceSuffix", { price: p }) : "";
@@ -91,8 +81,7 @@ export default async function run(scope = {}) {
         const { chassis, crys, accs } = getSel();
         const keys = [crys, ...accs];
         // preview: base enc from hilt, damage/crit from parts
-        let p = { damage: 0, crit: 0, encumbrance: chassis.enc || 1 };
-        for (const a of keys) p = computePreviewSync(p, a);
+        const p = previewStats(data, { damage: 0, crit: 0, encumbrance: chassis.enc || 1 }, keys);
         const usedHP = keys.reduce((s, a) => s + usedOf(a), 0);
         const totHP = chassis.hp || 0;
         const over = usedHP > totHP;
@@ -147,13 +136,19 @@ export default async function run(scope = {}) {
 
     let it;
     if (mode === "recustom") {
+      // keep the saber's own qualities: only the modifiers recorded as ours are replaced.
+      // No record (saber made before 2.1.2 or by hand): they can't be told apart, replace all.
+      const mine = chassis.getFlag(MOD, "partMods");
+      const kept = mine ? withoutNamed(chassis.system.itemmodifier, mine) : [];
       await chassis.update({ name: /sabre|saber/i.test(chassis.name) ? chassis.name : label,
-        "system.itemmodifier": weaponMods, "system.itemattachment": attachments, ...baseZero });
+        "system.itemmodifier": [...kept, ...weaponMods], "system.itemattachment": attachments, ...baseZero,
+        [`flags.${MOD}.partMods`]: weaponMods.map(m => m.name) });
       it = chassis;
     } else {
       // build a clean weapon from the hilt's safe fields (cloning the full doc breaks native calc)
       const S = chassis.obj.system;
-      const weap = { name: label, type: "weapon", img: chassis.obj.img, system: {
+      const weap = { name: label, type: "weapon", img: chassis.obj.img,
+        flags: { [MOD]: { partMods: weaponMods.map(m => m.name) } }, system: {
         skill: S.skill, characteristic: S.characteristic,
         damage: { value: 0 }, crit: { value: 0 },
         hardpoints: { value: chassis.hp }, encumbrance: { value: chassis.enc },
@@ -180,7 +175,9 @@ export default async function run(scope = {}) {
       ${resLine}
     </div>`;
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: recap });
-    await it.update({ "system.description": `<p><b>${t("saber.item.forgedBy", { name: actor.name })}</b></p>` + recap });
+    // a recustom keeps the description the player wrote; the recap is in the chat anyway
+    if (mode !== "recustom" || !it.system.description)
+      await it.update({ "system.description": `<p><b>${t("saber.item.forgedBy", { name: actor.name })}</b></p>` + recap });
     ui.notifications.info(t(mode === "recustom" ? "saber.done.recustom" : "saber.done.forge", { name: it.name, actor: actor.name, dmg, crit }));
     it?.sheet?.render(true);
   }

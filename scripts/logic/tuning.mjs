@@ -1,8 +1,8 @@
 /** Item tuning — install attachments (compendium-driven, native profile) and activate their mods
  *  on a character's weapon or armor. Works for both families via the shared attachment engine. */
-import { t, sym, pips, myActor } from "../util.mjs";
+import { MOD, t, sym, pips, myActor } from "../util.mjs";
 import { skillPool, rollCraft } from "../lib/roll.mjs";
-import { listFor, applyAttachments, loadAttachmentData } from "../lib/attach.mjs";
+import { listFor, applyAttachments, loadAttachmentData, previewStats } from "../lib/attach.mjs";
 
 export default async function run(scope = {}) {
   const actor = (scope.actor && game.actors.get(scope.actor)) || myActor();
@@ -14,7 +14,9 @@ export default async function run(scope = {}) {
   const diffOf = r => r >= 6 ? 3 : r >= 4 ? 2 : 1;
   const DLABEL = ["", ...[0, 1, 2, 3, 4, 5].map(i => t(`tuning.diff.${i}`) + " ")];
 
-  const items = actor.items.filter(i => ["weapon", "armour"].includes(i.type) && (i.system?.hardpoints?.value ?? 0) >= 0);
+  const items = actor.items.filter(i => ["weapon", "armour"].includes(i.type));
+  // modifiers we add are recorded on items that already carry the record (see the saber recustom)
+  const tracked = (it, added) => { const mine = it.getFlag(MOD, "partMods"); return mine ? { [`flags.${MOD}.partMods`]: [...mine, ...added.map(m => m.name)] } : {}; };
 
   new Dialog({
     title: t("tuning.title"),
@@ -30,19 +32,9 @@ export default async function run(scope = {}) {
   }, { width: 460 }).render(true);
 
   // ======== MODE: install attachments (dynamic, native) ========
-  const STAT_FIELD = { damage: "damage", critical: "crit", soak: "soak", defence: "defence", encumbrance: "encumbrance", hardpoints: "hardpoints" };
   async function installFlow() {
     if (!items.length) { ui.notifications.warn(t("tuning.warn.noItems", { name: actor.name })); return; }
     const data = await loadAttachmentData();
-    // synchronous profile preview from a base + selected dataset parts
-    const preview = (base, sel, field) => {
-      let v = base[field] || 0;
-      for (const a of sel) for (const mm of a.baseMods) {
-        const map = data.modMap[mm.descriptor]; if (!map || STAT_FIELD[map.mod] !== field) continue;
-        v = map.kind === "set" ? (map.fixed ?? mm.count) : v + (map.fixed ?? mm.count) * (map.sign ?? 1);
-      }
-      return v;
-    };
     const itOpts = items.map((it, i) => `<option value="${i}">${t("tuning.opt.item", { name: it.name, used: usedHP(it), total: it.system.hardpoints.value })}</option>`).join("");
     const content = `<div style="font-size:13px;max-height:72vh;overflow:auto">
       <div class="form-group"><label><b>${t("tuning.lbl.item")}</b></label><select id="obj" style="width:100%">${itOpts}</select></div>
@@ -80,9 +72,10 @@ export default async function run(scope = {}) {
           const price = sel.reduce((s, a) => s + a.price, 0);
           const rarity = Math.max(0, ...sel.map(a => a.rarity));
           const d = diffOf(rarity);
+          const p = previewStats(data, base, sel);
           const profileLine = it.type === "armour"
-            ? t("tuning.sum.armorProfile", { soak: preview(base, sel, "soak"), def: preview(base, sel, "defence") })
-            : t("tuning.sum.weaponProfile", { dmg: preview(base, sel, "damage"), crit: Math.max(1, preview(base, sel, "crit")) });
+            ? t("tuning.sum.armorProfile", { soak: p.soak, def: p.defence })
+            : t("tuning.sum.weaponProfile", { dmg: p.damage, crit: p.crit });
           $("#sum").innerHTML = `<div><b>${it.name}</b></div>
             ${sel.length ? `<div>${profileLine}</div>` : ""}
             <div>${t("tuning.sum.slotsUsed")} <b style="color:${over ? '#c0392b' : '#27ae60'}">${usedHP(it) + addHP}/${it.system.hardpoints.value}</b>${over ? ` ${t("tuning.sum.notEnough")}` : ""}</div>
@@ -126,20 +119,16 @@ export default async function run(scope = {}) {
     const { weaponMods, attachments, baseZero } = await applyAttachments(it, sel.map(a => a.key), { family: fam });
     const update = { "system.itemattachment": [...(it.system.itemattachment || []), ...attachments] };
     if (fam === "armor") {
-      const data = await loadAttachmentData();
-      const finalOf = (field, statMod) => {
-        let v = it.system[field]?.value || 0;
-        for (const a of sel) for (const mm of a.baseMods) { const map = data.modMap[mm.descriptor]; if (!map || map.mod !== statMod) continue; v = map.kind === "set" ? (map.fixed ?? mm.count) : v + (map.fixed ?? mm.count) * (map.sign ?? 1); }
-        return v;
-      };
-      update["system.soak.value"] = finalOf("soak", "soak");
-      update["system.defence.value"] = finalOf("defence", "defence");
-      update["system.encumbrance.value"] = finalOf("encumbrance", "encumbrance");
+      const now = f => it.system[f]?.value || 0;
+      const p = previewStats(await loadAttachmentData(), { soak: now("soak"), defence: now("defence"), encumbrance: now("encumbrance") }, sel);
+      update["system.soak.value"] = p.soak;
+      update["system.defence.value"] = p.defence;
+      update["system.encumbrance.value"] = p.encumbrance;
       const quals = weaponMods.filter(w => !Object.values(w.system.attributes || {}).some(x => /Stat/i.test(x.modtype || "")));
       if (quals.length) update["system.itemmodifier"] = [...(it.system.itemmodifier || []), ...quals];
     } else {
       update["system.itemmodifier"] = [...(it.system.itemmodifier || []), ...weaponMods];
-      Object.assign(update, baseZero);
+      Object.assign(update, baseZero, tracked(it, weaponMods));
     }
     await it.update(update);
     const fresh = actor.items.get(it.id);
@@ -261,6 +250,7 @@ export default async function run(scope = {}) {
         wmods.push({ name: `${modName} (${a.name})`, type: "itemmodifier",
           system: { active: true, rank: 1, rank_current: 1, description: "", type: a.it.type === "armour" ? "armour" : "weapon", attributes, itemmodifier: [], adjusteditemmodifer: [] } });
         update["system.itemmodifier"] = wmods;
+        Object.assign(update, tracked(a.it, wmods.slice(-1)));
       }
       await a.it.update(update);
       const nowActive = a.active + 1;
@@ -269,7 +259,7 @@ export default async function run(scope = {}) {
       await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }),
         content: `<div style="border:1px solid #8888;border-radius:6px;padding:8px;font-size:13px">
           <h3 style="margin:.1em 0">${t("tuning.modCard.title", { item: a.it.name, att: a.name })}</h3>
-          <div>${t("tuning.modCard.activated", { mod: modName })} ${res ? `— <b style="color:#27ae60">${t("tuning.modCard.ok")}</b> (${sym('suc').repeat(res.net)} ${res.net})` : t("tuning.modCard.noRoll")}</div>
+          <div>${t("tuning.modCard.activated", { mod: modName })} ${res ? `— <b style="color:#27ae60">${t("tuning.modCard.ok")}</b> (${sym('suc').repeat(res.netSucc)} ${res.netSucc})` : t("tuning.modCard.noRoll")}</div>
           <div>${t("tuning.modCard.next", { now: nowActive, total: a.total, diff: DLABEL[Math.min(5, 2 + nowActive) + 1] + pips(Math.min(5, 2 + nowActive)) })}</div>
           ${spendLine}</div>` });
       ui.notifications.info(t("tuning.done.mod", { mod: modName, att: a.name, now: nowActive, total: a.total }));
