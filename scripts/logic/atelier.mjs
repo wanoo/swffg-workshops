@@ -1,6 +1,6 @@
 /** Workshop hub — pick who you craft for (PC or NPC), then route to the lightsaber forge,
  *  weapon/armor tuning, or equipment (potions & talismans) flows. */
-import { MOD, t, myActor } from "../util.mjs";
+import { MOD, t, myActor, openDialog } from "../util.mjs";
 
 export default async function run(scope = {}) {
   const api = game.modules.get(MOD).api;
@@ -22,7 +22,7 @@ export default async function run(scope = {}) {
     return api.run(slug, { actor: id || undefined });
   };
 
-  new Dialog({
+  openDialog({
     title: t("atelier.title"),
     content: `<p style="font-size:13px">${t("atelier.intro")}</p>${selector}
       <ul style="font-size:12px;opacity:.85;margin:.3em 0 0 1em;padding:0">
@@ -30,11 +30,11 @@ export default async function run(scope = {}) {
         <li>${t("atelier.li.tune")}</li>
         <li>${t("atelier.li.gear")}</li></ul>`,
     buttons: {
-      saber: { icon: '<i class="fas fa-wand-sparkles"></i>', label: t("atelier.btn.saber"), callback: h => withActor("saber-forge", h) },
-      tune:  { icon: '<i class="fas fa-screwdriver-wrench"></i>', label: t("atelier.btn.tune"), callback: h => withActor("tuning", h) },
-      gear:  { icon: '<i class="fas fa-flask"></i>', label: t("atelier.btn.gear"), callback: h => withActor("potions", h) },
-      cancel: { icon: '<i class="fas fa-times"></i>', label: t("common.cancel") },
+      saber: { icon: "fas fa-wand-sparkles", label: t("atelier.btn.saber"), callback: h => withActor("saber-forge", h) },
+      tune:  { icon: "fas fa-screwdriver-wrench", label: t("atelier.btn.tune"), callback: h => withActor("tuning", h) },
+      gear:  { icon: "fas fa-flask", label: t("atelier.btn.gear"), callback: h => withActor("potions", h) },
+      cancel: { icon: "fas fa-times", label: t("common.cancel") },
     },
     default: "saber",
-  }, { width: 480 }).render(true);
+  }, { width: 480 });
 }

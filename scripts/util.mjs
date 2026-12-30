@@ -16,6 +16,23 @@ export const RollFFG = () => CONFIG.Dice.rolls.find(r => r.name === "RollFFG") ?
 
 export const REPO = "wanoo/swffg-workshops";
 
+/** Open a dialog (DialogV2). Call sites keep the simple shape they always had:
+ *  buttons {action: {icon, label, callback(html)}}, default, render(html) — `html` is [element],
+ *  so `html[0].querySelector()` works in callbacks. */
+export function openDialog({ title, content, buttons, default: def, render }, { width } = {}) {
+  // a <div> is taken as-is; a string would go through cleanHTML, and our forms rely on data-* attributes
+  const body = document.createElement("div");
+  body.innerHTML = content;
+  const dialog = new foundry.applications.api.DialogV2({
+    window: { title }, position: { width }, content: body,
+    buttons: Object.entries(buttons).map(([action, b]) => ({ action, label: b.label, icon: b.icon, default: action === def,
+      callback: (_event, _button, dlg) => b.callback?.([dlg.element]) })),
+  });
+  if (render) dialog.addEventListener("render", () => render([dialog.element]));
+  dialog.render({ force: true });
+  return dialog;
+}
+
 let _lastError = "";
 /** On an unexpected error, offer to open a pre-filled GitHub issue with diagnostic context. */
 export function reportError(err, context = "") {
@@ -40,18 +57,18 @@ export function reportError(err, context = "") {
     + `&body=${encodeURIComponent(diag)}`;
 
   const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-  new Dialog({
+  openDialog({
     title: t("error.title"),
     content: `<p style="font-size:13px">${t("error.body")}</p>
       <pre style="max-height:150px;overflow:auto;font-size:11px;background:#0002;padding:6px;border-radius:4px;white-space:pre-wrap">${esc(msg)}</pre>
       <p style="font-size:12px;opacity:.85">${t("error.ask")}</p>`,
     buttons: {
-      issue: { icon: '<i class="fab fa-github"></i>', label: t("error.report"), callback: () => window.open(url, "_blank", "noopener") },
-      copy: { icon: '<i class="fas fa-copy"></i>', label: t("error.copy"), callback: () => { game.clipboard.copyPlainText(diag); ui.notifications.info(t("error.copied")); } },
-      close: { icon: '<i class="fas fa-times"></i>', label: t("common.close") },
+      issue: { icon: "fab fa-github", label: t("error.report"), callback: () => window.open(url, "_blank", "noopener") },
+      copy: { icon: "fas fa-copy", label: t("error.copy"), callback: () => { game.clipboard.copyPlainText(diag); ui.notifications.info(t("error.copied")); } },
+      close: { icon: "fas fa-times", label: t("common.close") },
     },
     default: "issue",
-  }, { width: 520 }).render(true);
+  }, { width: 520 });
 }
 
 /** Resolve the acting character — community-safe (no hardcoded names). */

@@ -1,5 +1,5 @@
 /** Force-alchemy crafting assistant — potions & talismans: FFG roll, symbol spending helper, item creation (swffg). */
-import { t, sym, pips, myActor } from "../util.mjs";
+import { t, sym, pips, myActor, openDialog } from "../util.mjs";
 import { skillPool, rollCraft } from "../lib/roll.mjs";
 
 export default async function run(scope = {}) {
@@ -58,12 +58,12 @@ export default async function run(scope = {}) {
     <div class="form-group"><label><b>${t("potions.lbl.skill")}</b></label><select id="skill" style="width:100%">${skillOpts}</select></div>
     <hr><div id="sum" style="background:#0001;border-radius:6px;padding:8px;line-height:1.6"></div></div>`;
 
-  new Dialog({
+  openDialog({
     title: t("potions.title"),
     content,
     buttons: {
-      roll: { icon: '<i class="fas fa-dice-d20"></i>', label: t("potions.btn.roll"), callback: h => craft(h) },
-      cancel: { icon: '<i class="fas fa-times"></i>', label: t("common.cancel") },
+      roll: { icon: "fas fa-dice-d20", label: t("potions.btn.roll"), callback: h => craft(h) },
+      cancel: { icon: "fas fa-times", label: t("common.cancel") },
     },
     default: "roll",
     render: (html) => {
@@ -78,7 +78,7 @@ export default async function run(scope = {}) {
       };
       $("#rec").addEventListener("change", rec); rec();
     },
-  }, { width: 560 }).render(true);
+  }, { width: 560 });
 
   async function craft(html) {
     const $ = s => html[0].querySelector(s);
@@ -107,13 +107,13 @@ export default async function run(scope = {}) {
       <div><b>${r.t === "potion" ? "🧪" : "🔮"} ${r.n}</b> — ${s.label}</div>${header}${symLine}
       ${st.succeeded ? `<hr><div style="font-size:12px;margin-bottom:3px">${t("potions.res.spendHeader")}</div>${rows}
         <div id="rem" style="text-align:center;font-size:12px;margin-top:4px"></div>` : ""}</div>`;
-    new Dialog({
+    openDialog({
       title: t("potions.res.title", { name: r.n }),
       content,
       buttons: st.succeeded ? {
-        make: { icon: '<i class="fas fa-flask"></i>', label: t("potions.btn.create"), callback: h => createItem(h, r, s, st) },
-        cancel: { icon: '<i class="fas fa-times"></i>', label: t("common.cancel") },
-      } : { ok: { icon: '<i class="fas fa-times"></i>', label: t("common.close") } },
+        make: { icon: "fas fa-flask", label: t("potions.btn.create"), callback: h => createItem(h, r, s, st) },
+        cancel: { icon: "fas fa-times", label: t("common.cancel") },
+      } : { ok: { icon: "fas fa-times", label: t("common.close") } },
       default: st.succeeded ? "make" : "ok",
       render: (html) => {
         if (!st.succeeded) return;
@@ -130,7 +130,7 @@ export default async function run(scope = {}) {
         };
         boxes.forEach(b => b.addEventListener("change", upd)); upd();
       },
-    }, { width: 520 }).render(true);
+    }, { width: 520 });
   }
 
   async function createItem(html, r, s, st) {

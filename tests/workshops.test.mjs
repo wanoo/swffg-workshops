@@ -49,18 +49,21 @@ function world({ actor, pack, isGM = true } = {}) {
     clipboard: { copyPlainText: s => { copied = s; } },
   };
 }
-// the smallest "html" a dialog callback needs: values by selector, checked boxes by index
-const html = (values, checked = []) => [{
-  querySelector: s => ({ value: values[s] }),
-  querySelectorAll: s => (s.includes(":checked") ? checked.map(i => ({ dataset: { i } })) : []),
-}];
+// click a button of the last dialog, as DialogV2 does: callback(event, button, dialog).
+// `values` is the smallest dialog element the callbacks need: field values by selector.
+const press = (action, values = {}) => dialogs.at(-1).cfg.buttons.find(b => b.action === action)
+  .callback(null, null, { element: { querySelector: s => ({ value: values[s] }), querySelectorAll: () => [] } });
 
 beforeEach(() => {
   warns = []; dialogs = []; chats = []; copied = "";
   globalThis.ui = { notifications: { warn: m => warns.push(m), info() {}, error: m => { throw new Error(m); } } };
   globalThis.foundry = { utils: { getRoute: u => u, randomID: () => `r${++id}`, duplicate: structuredClone, setProperty: setPath } };
   globalThis.fetch = async u => ({ ok: true, json: async () => read(u.replace(`modules/${MOD}/`, "")) });
-  globalThis.Dialog = class { constructor(d) { dialogs.push(d); } render() {} static confirm = async () => true; };
+  globalThis.document = { createElement: () => ({}) };
+  foundry.applications = { api: { DialogV2: class {
+    constructor(cfg) { this.cfg = cfg; dialogs.push(this); }
+    addEventListener() {} render() {} static confirm = async () => true;
+  } } };
   globalThis.ChatMessage = { create: async m => { chats.push(m.content); }, getSpeaker: () => ({}) };
   globalThis.DicePoolFFG = class { renderDiceExpression() { return "pool"; } };
   globalThis.CONFIG = { Dice: { rolls: [class RollFFG {
@@ -127,7 +130,7 @@ test("forging a saber records which modifiers are ours and keeps the hilt's own"
   world({ actor, pack: hiltPack });
   const { default: run } = await import("../scripts/logic/weapon.mjs");
   await run();
-  await dialogs.at(-1).buttons.chat.callback(html({ "#mode": "new", "#hilt": "0", "#crys": "0" }));
+  await press("chat", { "#mode": "new", "#hilt": "0", "#crys": "0" });
   const saber = actor.items.at(-1);
   const names = saber.system.itemmodifier.map(m => m.name);
   assert.ok(names.includes("Défensif"));
@@ -141,7 +144,7 @@ test("recustom keeps the saber's own qualities and the player's description", as
   world({ actor });
   const { default: run } = await import("../scripts/logic/weapon.mjs");
   await run();
-  await dialogs.at(-1).buttons.chat.callback(html({ "#mode": "recustom", "#own": "0", "#crys": "0" }));
+  await press("chat", { "#mode": "recustom", "#own": "0", "#crys": "0" });
   const saber = actor.items[0];
   const names = saber.system.itemmodifier.map(m => m.name);
   assert.ok(names.includes("Défensif"), "own quality kept");
@@ -157,8 +160,8 @@ test("activating a mod posts a card with the real number of successes", async ()
   world({ actor });
   const { default: run } = await import("../scripts/logic/tuning.mjs");
   await run();
-  await dialogs.at(-1).buttons.mod.callback();
-  await dialogs.at(-1).buttons.ok.callback(html({ "#att": "0", "#mod": "0" }));
+  await press("mod");
+  await press("ok", { "#att": "0", "#mod": "0" });
   assert.ok(chats.at(-1).includes(" 2)"), chats.at(-1));
   assert.ok(!chats.at(-1).includes("undefined"));
   assert.deepEqual(actor.items[0].system.itemmodifier.map(m => m.name), ["Dégâts +1 (Lunette)"]);
@@ -192,7 +195,7 @@ test("the bug report does not carry the server address", async () => {
   err.stack = "Error: boom\n    at run (https://ma-table.example/modules/swffg-workshops/scripts/logic/weapon.mjs:18:27)";
   const log = console.error; console.error = () => {};
   try { reportError(err, "test"); } finally { console.error = log; }
-  dialogs.at(-1).buttons.copy.callback();
+  press("copy");
   assert.ok(copied.includes("/modules/swffg-workshops/scripts/logic/weapon.mjs:18:27"));
   assert.ok(!copied.includes("ma-table.example"));
 });
@@ -202,7 +205,22 @@ test("the potion roll goes through the shared roll helper and opens the result",
   world({ actor });
   const { default: run } = await import("../scripts/logic/potions.mjs");
   await run();
-  await dialogs.at(-1).buttons.roll.callback(html({ "#rec": "0", "#skill": "0" }));
+  await press("roll", { "#rec": "0", "#skill": "0" });
   assert.equal(dialogs.length, 2);
-  assert.ok(dialogs.at(-1).buttons.make, "2 net successes: the item can be created");
+  assert.ok(dialogs.at(-1).cfg.buttons.some(b => b.action === "make"), "2 net successes: the item can be created");
+});
+
+test("dialogs are DialogV2: element content, icon classes, default button, width", async () => {
+  const { openDialog } = await import("../scripts/util.mjs");
+  let got;
+  openDialog({ title: "T", content: `<input data-i="1">`, default: "b",
+    buttons: { a: { icon: "fas fa-x", label: "A", callback: h => { got = h[0]; } }, b: { label: "B" } } }, { width: 400 });
+  const { cfg } = dialogs.at(-1);
+  assert.equal(cfg.window.title, "T");
+  assert.equal(cfg.position.width, 400);
+  assert.equal(cfg.content.innerHTML, `<input data-i="1">`); // an element, so Foundry does not clean it
+  assert.deepEqual(cfg.buttons.map(b => [b.action, b.icon, b.default]), [["a", "fas fa-x", false], ["b", undefined, true]]);
+  await cfg.buttons[0].callback(null, null, { element: "EL" });
+  assert.equal(got, "EL");
+  assert.equal(await cfg.buttons[1].callback(null, null, { element: "EL" }), undefined); // no callback: just closes
 });

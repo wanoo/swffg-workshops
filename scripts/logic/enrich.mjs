@@ -3,7 +3,7 @@
  *  attachment is a known dataset part) ensure its numeric mods work via the base item's itemmodifier
  *  (the only path swffg 2.0.3 sums into the profile — an attachment's own mods are never summed).
  *  Idempotent, backs up originals, fully revertible. */
-import { MOD, t } from "../util.mjs";
+import { MOD, t, openDialog } from "../util.mjs";
 import { loadAttachmentData, withoutNamed } from "../lib/attach.mjs";
 
 function targets() {
@@ -94,9 +94,9 @@ export async function enrichItems({ dryRun = false, revert = false } = {}) {
     const body = rows.length
       ? `<ul style="margin:.3em 0 0;padding-left:18px;font-size:12px">${rows.map(r => `<li>${r.name} — ${t("enrich.rowDetail", { descs: r.descs, mods: r.mods })}</li>`).join("")}</ul>`
       : `<p>${t("enrich.nothing")}</p>`;
-    new Dialog({ title: t("enrich.dryTitle"), content: `<p>${t("enrich.dryLead", { n: rows.length })}</p>${body}`,
-      buttons: { apply: { icon: '<i class="fas fa-wand-magic-sparkles"></i>', label: t("enrich.apply"), callback: () => enrichItems({}) },
-        close: { icon: '<i class="fas fa-times"></i>', label: t("common.close") } }, default: "apply" }, { width: 480 }).render(true);
+    openDialog({ title: t("enrich.dryTitle"), content: `<p>${t("enrich.dryLead", { n: rows.length })}</p>${body}`,
+      buttons: { apply: { icon: "fas fa-wand-magic-sparkles", label: t("enrich.apply"), callback: () => enrichItems({}) },
+        close: { icon: "fas fa-times", label: t("common.close") } }, default: "apply" }, { width: 480 });
     return;
   }
   ui.notifications.info(t("enrich.done", { n: rows.filter(r => r.done).length }));
@@ -104,16 +104,16 @@ export async function enrichItems({ dryRun = false, revert = false } = {}) {
 
 export default async function run() {
   if (!game.user.isGM) return ui.notifications.warn(t("common.gmOnly"));
-  new Dialog({
+  openDialog({
     title: t("enrich.title"),
     content: `<p style="font-size:13px">${t("enrich.intro")}</p>
       <p style="font-size:12px;opacity:.8">${t("enrich.note")}</p>`,
     buttons: {
-      dry: { icon: '<i class="fas fa-magnifying-glass"></i>', label: t("enrich.dryRun"), callback: () => enrichItems({ dryRun: true }) },
-      apply: { icon: '<i class="fas fa-wand-magic-sparkles"></i>', label: t("enrich.apply"), callback: () => enrichItems({}) },
-      revert: { icon: '<i class="fas fa-rotate-left"></i>', label: t("enrich.revert"), callback: () => enrichItems({ revert: true }) },
-      cancel: { icon: '<i class="fas fa-times"></i>', label: t("common.cancel") },
+      dry: { icon: "fas fa-magnifying-glass", label: t("enrich.dryRun"), callback: () => enrichItems({ dryRun: true }) },
+      apply: { icon: "fas fa-wand-magic-sparkles", label: t("enrich.apply"), callback: () => enrichItems({}) },
+      revert: { icon: "fas fa-rotate-left", label: t("enrich.revert"), callback: () => enrichItems({ revert: true }) },
+      cancel: { icon: "fas fa-times", label: t("common.cancel") },
     },
     default: "dry",
-  }, { width: 460 }).render(true);
+  }, { width: 460 });
 }

@@ -1,6 +1,6 @@
 /** Item tuning — install attachments (compendium-driven, native profile) and activate their mods
  *  on a character's weapon or armor. Works for both families via the shared attachment engine. */
-import { MOD, t, sym, pips, myActor } from "../util.mjs";
+import { MOD, t, sym, pips, myActor, openDialog } from "../util.mjs";
 import { skillPool, rollCraft } from "../lib/roll.mjs";
 import { listFor, applyAttachments, loadAttachmentData, previewStats } from "../lib/attach.mjs";
 
@@ -18,18 +18,18 @@ export default async function run(scope = {}) {
   // modifiers we add are recorded on items that already carry the record (see the saber recustom)
   const tracked = (it, added) => { const mine = it.getFlag(MOD, "partMods"); return mine ? { [`flags.${MOD}.partMods`]: [...mine, ...added.map(m => m.name)] } : {}; };
 
-  new Dialog({
+  openDialog({
     title: t("tuning.title"),
     content: `<p style="font-size:13px">${t("tuning.mode.intro", { name: actor.name })}</p>
       <ul style="font-size:12px;opacity:.85;margin:.3em 0 0 1em;padding:0">
         <li>${t("tuning.mode.install")}</li><li>${t("tuning.mode.mod")}</li></ul>`,
     buttons: {
-      install: { icon: '<i class="fas fa-wrench"></i>', label: t("tuning.btn.install"), callback: () => installFlow() },
-      mod: { icon: '<i class="fas fa-sliders-h"></i>', label: t("tuning.btn.mod"), callback: () => modFlow() },
-      cancel: { icon: '<i class="fas fa-times"></i>', label: t("common.cancel") },
+      install: { icon: "fas fa-wrench", label: t("tuning.btn.install"), callback: () => installFlow() },
+      mod: { icon: "fas fa-sliders-h", label: t("tuning.btn.mod"), callback: () => modFlow() },
+      cancel: { icon: "fas fa-times", label: t("common.cancel") },
     },
     default: "install",
-  }, { width: 460 }).render(true);
+  }, { width: 460 });
 
   // ======== MODE: install attachments (dynamic, native) ========
   async function installFlow() {
@@ -40,12 +40,12 @@ export default async function run(scope = {}) {
       <div class="form-group"><label><b>${t("tuning.lbl.item")}</b></label><select id="obj" style="width:100%">${itOpts}</select></div>
       <div class="form-group"><label><b>${t("tuning.lbl.att")}</b></label><div id="attBox" style="border:1px solid #0002;border-radius:4px;padding:6px;max-height:200px;overflow:auto"></div></div>
       <hr><div id="sum" style="background:#0001;border-radius:6px;padding:8px;line-height:1.5"></div></div>`;
-    new Dialog({
+    openDialog({
       title: t("tuning.install.title"), content,
       buttons: {
-        ok: { icon: '<i class="fas fa-wrench"></i>', label: t("tuning.btn.installRoll"), callback: h => apply(h, true) },
-        note: { icon: '<i class="fas fa-pen"></i>', label: t("tuning.btn.noRoll"), callback: h => apply(h, false) },
-        cancel: { icon: '<i class="fas fa-times"></i>', label: t("common.cancel") },
+        ok: { icon: "fas fa-wrench", label: t("tuning.btn.installRoll"), callback: h => apply(h, true) },
+        note: { icon: "fas fa-pen", label: t("tuning.btn.noRoll"), callback: h => apply(h, false) },
+        cancel: { icon: "fas fa-times", label: t("common.cancel") },
       },
       default: "ok",
       render: (html) => {
@@ -85,7 +85,7 @@ export default async function run(scope = {}) {
         $("#obj").addEventListener("change", fillAtt);
         fillAtt();
       },
-    }, { width: 520 }).render(true);
+    }, { width: 520 });
   }
 
   async function apply(html, roll) {
@@ -97,7 +97,7 @@ export default async function run(scope = {}) {
     if (!sel.length) { ui.notifications.warn(t("tuning.install.pick")); return; }
     const addHP = sel.reduce((s, a) => s + a.hp, 0);
     const free = it.system.hardpoints.value - usedHP(it) - addHP;
-    if (free < 0 && !await Dialog.confirm({ title: t("tuning.confirm.title"), content: `<p>${t("tuning.confirm.body", { name: sel.map(a => nameOf(a.key)).join(", "), hp: addHP, free: it.system.hardpoints.value - usedHP(it) })}</p>` })) return;
+    if (free < 0 && !await foundry.applications.api.DialogV2.confirm({ window: { title: t("tuning.confirm.title") }, content: `<p>${t("tuning.confirm.body", { name: sel.map(a => nameOf(a.key)).join(", "), hp: addHP, free: it.system.hardpoints.value - usedHP(it) })}</p>` })) return;
     const rarity = Math.max(0, ...sel.map(a => a.rarity));
 
     // ---- 1) roll first (success gates the installation) ----
@@ -173,12 +173,12 @@ export default async function run(scope = {}) {
       <div class="form-group"><label><b>${t("tuning.lbl.attInstalled")}</b></label><select id="att" style="width:100%">${attOpts}</select></div>
       <div class="form-group"><label><b>${t("tuning.lbl.mod")}</b></label><select id="mod" style="width:100%"></select></div>
       <hr><div id="sum" style="background:#0001;border-radius:6px;padding:8px;line-height:1.5"></div></div>`;
-    new Dialog({
+    openDialog({
       title: t("tuning.mod.title"), content,
       buttons: {
-        ok: { icon: '<i class="fas fa-dice-d20"></i>', label: t("tuning.btn.modRoll"), callback: h => activate(h, true) },
-        note: { icon: '<i class="fas fa-pen"></i>', label: t("tuning.btn.modNoRoll"), callback: h => activate(h, false) },
-        cancel: { icon: '<i class="fas fa-times"></i>', label: t("common.cancel") },
+        ok: { icon: "fas fa-dice-d20", label: t("tuning.btn.modRoll"), callback: h => activate(h, true) },
+        note: { icon: "fas fa-pen", label: t("tuning.btn.modNoRoll"), callback: h => activate(h, false) },
+        cancel: { icon: "fas fa-times", label: t("common.cancel") },
       },
       default: "ok",
       render: (html) => {
@@ -202,7 +202,7 @@ export default async function run(scope = {}) {
         $("#att").addEventListener("change", () => { fillMods(); rec(); });
         fillMods(); rec();
       },
-    }, { width: 520 }).render(true);
+    }, { width: 520 });
 
     async function activate(html, roll) {
       const $ = s => html[0].querySelector(s);
