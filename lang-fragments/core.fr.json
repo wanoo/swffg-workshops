@@ -46,6 +46,7 @@
  "WKSH.journals.workshop-rules": "🛠️ Ateliers — Règles & fonctionnement",
  "WKSH.scenes.scene-atelier-mod": "🛠️ Atelier de Mod",
  "WKSH.scenes.scene-atelier-potion": "☘️ Atelier de Potion",
+ "WKSH.atelier.npc": "PNJ",
  "WKSH.atelier.craftFor": "Fabriquer pour",
  "WKSH.error.title": "⚠️ Erreur — Ateliers d'artisanat",
  "WKSH.error.body": "Une erreur inattendue s'est produite dans le module.",

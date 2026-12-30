@@ -1,4 +1,4 @@
-/** Data loader — caches the module's generated JSON (attachments, recipes). */
+/** Data loader — caches the module's generated JSON (attachments). */
 import { MOD } from "../util.mjs";
 
 const cache = {};
@@ -14,6 +14,3 @@ async function loadJSON(name) {
 
 /** {version, modMap, qualities, attachments{KEY:…}} — see tools/build_attachments.py */
 export const loadAttachmentData = () => loadJSON("attachments");
-
-/** Crafting recipes for the equipment flow (gear/potions/talismans). */
-export const loadRecipes = () => loadJSON("recipes");

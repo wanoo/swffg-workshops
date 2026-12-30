@@ -58,7 +58,12 @@ export async function installContent({ force = false } = {}) {
   // immersive scenes with clickable tiles (only if Monk's Active Tiles is present)
   const hasMAT = game.modules.get("monks-active-tiles")?.active;
   for (const s of SCENES) {
-    if (game.scenes.find(x => x.flags?.[MOD]?.role === s.role)) continue; // already module-managed
+    const managed = game.scenes.find(x => x.flags?.[MOD]?.role === s.role);
+    if (managed) {
+      // Monk's Active Tiles enabled after the first install: the scene has no clickable tile yet
+      if (hasMAT && !managed.tiles.size) { await managed.createEmbeddedDocuments("Tile", s.tiles.map(activeTile)); done.push(t(`scenes.${s.role}`)); }
+      continue;
+    }
     // adopt an existing same-named world scene (yours) instead of creating a duplicate
     const existing = game.scenes.getName(t(`scenes.${s.role}`));
     if (existing) { await existing.setFlag(MOD, "role", s.role); done.push(t(`scenes.${s.role}`)); continue; }
