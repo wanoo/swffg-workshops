@@ -1219,7 +1219,7 @@
   "install": {
    "title": "Ateliers d'artisanat — Installation",
    "prompt": "Installer les macros d'artisanat (sabre laser, potions & talismans, réglage) dans ce monde ?",
-   "promptHint": "Réinstallable à tout moment via Configuration des options → Sabacc & Workshops.",
+   "promptHint": "Réinstallable à tout moment via Configuration des options → Crafting Workshops.",
    "yes": "Installer",
    "later": "Plus tard",
    "gmOnly": "Seul le MJ peut installer le contenu.",

@@ -62,6 +62,9 @@ export async function installContent({ force = false } = {}) {
     if (managed) {
       // Monk's Active Tiles enabled after the first install: the scene has no clickable tile yet
       if (hasMAT && !managed.tiles.size) { await managed.createEmbeddedDocuments("Tile", s.tiles.map(activeTile)); done.push(t(`scenes.${s.role}`)); }
+      // scenes created by 2.1.2 on Foundry 14 came out without their background: put it back
+      const level = managed.levels?.contents[0];
+      if (level && !level.background?.src) { await level.update({ "background.src": asset(s.background) }); done.push(t(`scenes.${s.role}`)); }
       continue;
     }
     // adopt an existing same-named world scene (yours) instead of creating a duplicate
@@ -69,7 +72,11 @@ export async function installContent({ force = false } = {}) {
     if (existing) { await existing.setFlag(MOD, "role", s.role); done.push(t(`scenes.${s.role}`)); continue; }
     await Scene.create({
       name: t(`scenes.${s.role}`), width: s.width, height: s.height, padding: s.padding,
-      grid: { type: s.grid.type, size: s.grid.size }, background: { src: asset(s.background) },
+      grid: { type: s.grid.type, size: s.grid.size },
+      // Foundry 14 keeps the background on the scene's levels; a top-level background is ignored there
+      ...(game.release.generation >= 14
+        ? { levels: [{ name: t(`scenes.${s.role}`), background: { src: asset(s.background) } }] }
+        : { background: { src: asset(s.background) } }),
       backgroundColor: "#000000", tokenVision: false, environment: { globalLight: { enabled: true }, darknessLevel: 0 },
       flags: { [MOD]: { role: s.role } },
       tiles: hasMAT ? s.tiles.map(activeTile) : [],

@@ -2,7 +2,7 @@
   "id": "swffg-workshops",
   "title": "Crafting Workshops — Star Wars FFG",
   "description": "Interactive crafting workshops for the Star Wars FFG system: lightsaber forge & recustom (compendium-driven hilts, 24 crystals, 17 attachments), Force alchemy (17 potion & talisman recipes with contextual advantage/triumph spending) and attachment tuning with the book-accurate mod difficulty escalation. The dice check comes first and its result decides the outcome. Fully bilingual English/French.",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "authors": [
     {
       "name": "wanoo"
@@ -10,7 +10,7 @@
   ],
   "compatibility": {
     "minimum": "13",
-    "verified": "13"
+    "verified": "14"
   },
   "relationships": {
     "systems": [
